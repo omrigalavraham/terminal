@@ -1,0 +1,140 @@
+@import '@xterm/xterm/css/xterm.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Default theme - Nebula. Themes overwrite these via inline styles on <html>. */
+    --background: #1e1e2e;
+    --foreground: #cdd6f4;
+    --cursor: #f5e0dc;
+    --cursor-accent: #1e1e2e;
+    --selection-background: rgba(245, 224, 220, 0.18);
+    --surface: #181825;
+    --surface-alt: #11111b;
+    --surface-deep: #0e0e16;
+    --border: rgba(205, 214, 244, 0.08);
+    --border-strong: rgba(205, 214, 244, 0.18);
+    --text: #cdd6f4;
+    --text-muted: #a6adc8;
+    --text-subtle: #6c7086;
+    --accent: #b4befe;
+    --accent-dim: rgba(180, 190, 254, 0.35);
+    --success: #a6e3a1;
+    --warning: #f9e2af;
+    --danger: #f38ba8;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  html {
+    background: var(--background);
+    color: var(--text);
+    font-family: 'Heebo', 'Inter', 'Segoe UI', system-ui, sans-serif;
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background: var(--background);
+    color: var(--text);
+    user-select: none;
+    overflow: hidden;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: 6px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--accent-dim);
+  }
+
+  input,
+  textarea,
+  [contenteditable] {
+    user-select: text;
+  }
+}
+
+@layer components {
+  .neon-card {
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    backdrop-filter: blur(10px);
+  }
+
+  .neon-button {
+    @apply inline-flex items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm transition;
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  .neon-button:hover {
+    border-color: var(--border-strong);
+    background: var(--surface);
+  }
+  .neon-button-accent {
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    border-color: var(--accent-dim);
+    color: var(--accent);
+  }
+  .neon-button-accent:hover {
+    background: color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+
+  .neon-input {
+    @apply w-full rounded-md px-3 py-2 text-sm transition outline-none;
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  .neon-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-dim);
+  }
+
+  .terminal-host {
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+
+  /* Hebrew & RTL UI tweaks */
+  [dir='rtl'] .neon-card,
+  [dir='rtl'] .neon-button {
+    text-align: right;
+  }
+
+  /* Mixed-direction text helper - lets Hebrew display naturally while still flowing within an LTR shell line. */
+  .bidi-isolate {
+    unicode-bidi: isolate;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+}
