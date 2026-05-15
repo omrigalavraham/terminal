@@ -1,116 +1,115 @@
 import { useEffect, useState } from 'react';
+import { useSettings } from './stores/settings';
+import { useTabs } from './stores/tabs';
+import { useUi } from './stores/ui';
+import { TitleBar } from './components/TitleBar';
+import { TabBar } from './components/TabBar';
+import { Breadcrumbs } from './components/Breadcrumbs';
+import { Sidebar } from './components/Sidebar';
+import { StatusBar } from './components/StatusBar';
+import { TerminalView } from './components/TerminalView';
+import { DirectoryPicker } from './components/DirectoryPicker';
+import { CommandPalette } from './components/CommandPalette';
+import { PortsPanel } from './components/PortsPanel';
+import { SettingsPanel } from './components/Settings';
+import { MemorySearch } from './components/MemorySearch';
+import { Toast } from './components/Toast';
+import { useShortcut } from './hooks/useShortcut';
+import { sendCdToActive } from './lib/cd';
 
 export function App() {
-  const [ready, setReady] = useState(false);
-  const [host, setHost] = useState<{ hostname: string; username: string } | null>(null);
+  const load = useSettings((s) => s.load);
+  const ready = useSettings((s) => !!s.settings);
+  const tabs = useTabs((s) => s.tabs);
+  const activeId = useTabs((s) => s.activeId);
+  const { overlay, openOverlay, closeOverlay, toggleOverlay, fileTreeOpen, setFileTreeOpen } = useUi();
+  const [host, setHost] = useState<{ username: string; hostname: string } | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const info = await window.neon.hostInfo();
-        if (!cancelled) {
-          setHost({ hostname: info.hostname, username: info.username });
-          setReady(true);
-        }
-      } catch (e) {
-        // Renderer may load before main is ready in dev.
-        setTimeout(() => setReady(true), 250);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    load();
+    window.neon.hostInfo().then((h) => setHost({ username: h.username, hostname: h.hostname }));
+  }, [load]);
+
+  // Global shortcuts
+  useShortcut('app.commandPalette', () => toggleOverlay('commandPalette'));
+  useShortcut('app.directoryPicker', () => toggleOverlay('directoryPicker'));
+  useShortcut('app.settings', () => toggleOverlay('settings'));
+  useShortcut('app.togglePortsPanel', () => toggleOverlay('portsPanel'));
+  useShortcut('app.toggleFileTree', () => setFileTreeOpen(!fileTreeOpen));
+  useShortcut('memory.search', () => toggleOverlay('memorySearch'));
+  useShortcut('nav.back', () => {
+    const id = useTabs.getState().activeId;
+    if (!id) return;
+    const cwd = useTabs.getState().navigateBack(id);
+    if (cwd) sendCdToActive(cwd);
+  });
+  useShortcut('nav.forward', () => {
+    const id = useTabs.getState().activeId;
+    if (!id) return;
+    const cwd = useTabs.getState().navigateForward(id);
+    if (cwd) sendCdToActive(cwd);
+  });
+  useShortcut('tab.new', async () => {
+    const settings = useSettings.getState().settings;
+    if (!settings) return;
+    const info = await window.neon.hostInfo();
+    const { randomId } = await import('./lib/id');
+    useTabs.getState().add({
+      id: randomId(),
+      cwd: settings.startupCwd ?? info.homeDir,
+      shell: settings.shell,
+    });
+  });
+  useShortcut('tab.close', () => {
+    const id = useTabs.getState().activeId;
+    if (!id) return;
+    window.neon.ptyKill(id).catch(() => {});
+    useTabs.getState().remove(id);
+  });
+
+  if (!ready) {
+    return (
+      <div className="grid h-full w-full place-items-center font-ui" style={{ background: 'var(--background)', color: 'var(--text-muted)' }}>
+        טוען...
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-full w-full flex-col" style={{ background: 'var(--background)' }}>
-      <header
-        className="flex h-9 select-none items-center justify-between px-3 text-xs"
-        style={{ borderBottom: '1px solid var(--border)', WebkitAppRegion: 'drag' } as React.CSSProperties}
-      >
-        <div className="flex items-center gap-2 font-ui" style={{ color: 'var(--text-muted)' }}>
-          <span
-            className="inline-block h-2 w-2 rounded-full animate-pulse-soft"
-            style={{ background: 'var(--accent)', boxShadow: '0 0 8px var(--accent)' }}
-          />
-          <span style={{ color: 'var(--text)' }}>Neon Terminal</span>
-          {host && (
-            <span className="text-xs" style={{ color: 'var(--text-subtle)' }}>
-              · {host.username}@{host.hostname}
-            </span>
+      <TitleBar host={host} />
+      <TabBar />
+      <Breadcrumbs />
+      <div className="flex min-h-0 flex-1">
+        <div className="relative min-w-0 flex-1">
+          {tabs.map((t) => (
+            <div
+              key={t.id}
+              className="absolute inset-0"
+              style={{ display: t.id === activeId ? 'block' : 'none' }}
+            >
+              <TerminalView tab={t} active={t.id === activeId} />
+            </div>
+          ))}
+          {tabs.length === 0 && (
+            <div
+              className="grid h-full place-items-center font-ui text-sm"
+              style={{ color: 'var(--text-subtle)' }}
+            >
+              אין טאבים פעילים
+            </div>
           )}
         </div>
-        <div
-          className="flex items-center gap-1"
-          style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
-        >
-          <WindowButton onClick={() => window.neon.windowMinimize()} label="—" />
-          <WindowButton onClick={() => window.neon.windowMaximize()} label="▢" />
-          <WindowButton
-            onClick={() => window.neon.windowClose()}
-            label="×"
-            style={{ color: 'var(--danger)' }}
-          />
-        </div>
-      </header>
-      <main className="flex flex-1 items-center justify-center">
-        {ready ? <SkeletonHero /> : <Loading />}
-      </main>
-    </div>
-  );
-}
-
-function Loading() {
-  return (
-    <div className="font-ui text-sm" style={{ color: 'var(--text-muted)' }}>
-      טוען...
-    </div>
-  );
-}
-
-function SkeletonHero() {
-  return (
-    <div className="flex max-w-xl flex-col items-center gap-3 text-center font-ui">
-      <div
-        className="text-2xl font-semibold"
-        style={{ color: 'var(--text)', textShadow: '0 0 18px var(--accent-dim)' }}
-      >
-        Neon Terminal
+        <Sidebar />
       </div>
-      <p style={{ color: 'var(--text-muted)' }}>
-        תשתית עלתה. הליבה של ה-UI (טאבים, טרמינל xterm.js, ערכות נושא, פאלטת תיקיות) תוטען ב-commit
-        הבא.
-      </p>
-      <p className="text-xs" style={{ color: 'var(--text-subtle)' }}>
-        Ctrl+Shift+P — Command Palette · Ctrl+G — Directory Picker · Ctrl+, — Settings
-      </p>
-    </div>
-  );
-}
+      <StatusBar />
 
-function WindowButton({
-  onClick,
-  label,
-  style,
-}: {
-  onClick: () => void;
-  label: string;
-  style?: React.CSSProperties;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className="grid h-7 w-9 place-items-center rounded transition"
-      style={{ color: 'var(--text-muted)', ...style }}
-      onMouseEnter={(e) => {
-        e.currentTarget.style.background = 'var(--surface-alt)';
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.background = 'transparent';
-      }}
-    >
-      <span className="text-base leading-none">{label}</span>
-    </button>
+      {overlay === 'directoryPicker' && <DirectoryPicker onClose={closeOverlay} />}
+      {overlay === 'commandPalette' && <CommandPalette onClose={closeOverlay} />}
+      {overlay === 'settings' && <SettingsPanel onClose={closeOverlay} />}
+      {overlay === 'portsPanel' && <PortsPanel onClose={closeOverlay} />}
+      {overlay === 'memorySearch' && <MemorySearch onClose={closeOverlay} />}
+      <Toast />
+    </div>
   );
 }
